@@ -23,17 +23,22 @@ abort "Unknown command" unless ARGV[0] == "render"
 abort "Repository mismatch" unless ENV.fetch("REPOSITORY") == repository
 
 release_pattern = %r{(/releases/download/v)\d+\.\d+\.\d+(/)}
-abort "Expected three release URLs" unless formula.scan(release_pattern).length == 3
+# 平台列表从公式已有的下载 URL 推导，上游增减平台时无需修改本脚本
+platforms = formula.scan(%r{/releases/download/v[\d.]+/#{Regexp.escape(name)}-(.+?)\.tar\.gz"}).flatten.uniq
+abort "Expected at least one release URL" if platforms.empty?
+release_urls = formula.scan(release_pattern).length
+abort "Expected #{platforms.length} release URLs, found #{release_urls}" if release_urls != platforms.length
 formula.gsub!(release_pattern, "\\1#{version}\\2")
 
-%w[darwin-arm64 darwin-amd64 linux-amd64].each do |platform|
+platforms.each do |platform|
   archive = "assets/#{name}-#{platform}.tar.gz"
+  abort "Missing release asset: #{archive}" unless File.exist?(archive)
   digest = Digest::SHA256.file(archive).hexdigest
   url = "https://github.com/#{repository}/releases/download/v#{version}/#{name}-#{platform}.tar.gz"
   pattern = /(url "#{Regexp.escape(url)}")(?:\s+sha256 "[0-9a-f]{64}")?/
   abort "Expected one URL for #{platform}" unless formula.scan(pattern).length == 1
 
-  formula.sub!(pattern) { "#{$1}\n    sha256 \"#{digest}\"" }
+  formula.sub!(pattern) { "#{Regexp.last_match(1)}\n    sha256 \"#{digest}\"" }
 end
 
 File.write(path, formula)
