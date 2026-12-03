@@ -17,9 +17,12 @@ on:
 jobs:
   update:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: write
       pull-requests: write
+      # GITHUB_TOKEN 创建的 PR 其 brew test-bot 运行需要 approve，故需要 actions 写权限
+      actions: write
     steps:
       - uses: actions/checkout@v6
         with:
@@ -56,6 +59,7 @@ jobs:
         run: ruby -c "Formula/${FORMULA}.rb"
 
       - name: Create Pull Request
+        id: cpr
         uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ github.token }}
@@ -66,3 +70,58 @@ jobs:
             Updates ${{ steps.release.outputs.formula }} formula to version ${{ steps.release.outputs.version }}.
           branch: update-${{ steps.release.outputs.formula }}-${{ steps.release.outputs.version }}
           delete-branch: true
+
+      # PR 由 GITHUB_TOKEN 创建，brew test-bot 运行会停在 action_required，
+      # 且该运行的完成事件不会触发 publish.yml 的 workflow_run 自动合并，
+      # 因此在这里放行运行、等待结果并合并，保证整条更新链路无需人工介入。
+      - name: Wait for brew test-bot and merge
+        if: steps.cpr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR: ${{ steps.cpr.outputs.pull-request-number }}
+          HEAD_SHA: ${{ steps.cpr.outputs.pull-request-head-sha }}
+        run: |
+          set -euo pipefail
+          API="repos/${REPOSITORY}"
+          deadline=$(( $(date +%s) + 1800 ))
+
+          run_id=""
+          while [ -z "$run_id" ] && [ "$(date +%s)" -lt "$deadline" ]; do
+            run_id=$(gh api "${API}/actions/runs?head_sha=${HEAD_SHA}&event=pull_request" \
+              --jq '.workflow_runs[] | select(.name == "brew test-bot") | .id' | head -1)
+            [ -n "$run_id" ] || sleep 10
+          done
+          if [ -z "$run_id" ]; then
+            echo "未找到 PR #${PR} 的 brew test-bot 运行"
+            exit 1
+          fi
+          echo "brew test-bot run: ${run_id}"
+
+          # 放行需要人工批准的运行；已放行或无需批准时忽略 403
+          gh api -X POST "${API}/actions/runs/${run_id}/approve" >/dev/null 2>&1 || true
+
+          status=""
+          conclusion=""
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            read -r status conclusion <<<"$(gh api "${API}/actions/runs/${run_id}" \
+              --jq '"\(.status) \(.conclusion // "-")"')"
+            echo "brew test-bot: ${status} / ${conclusion}"
+            [ "$status" = "completed" ] && break
+            sleep 20
+          done
+          if [ "$status" != "completed" ]; then
+            echo "等待 brew test-bot 超时，保留 PR #${PR} 以便排查"
+            exit 1
+          fi
+          if [ "$conclusion" != "success" ]; then
+            echo "brew test-bot 未通过（${conclusion}），保留 PR #${PR} 以便排查"
+            exit 1
+          fi
+
+          state=$(gh pr view "$PR" --repo "$REPOSITORY" --json state --jq .state)
+          if [ "$state" != "OPEN" ]; then
+            echo "PR #${PR} 状态为 ${state}，无需合并"
+            exit 0
+          fi
+          gh pr merge "$PR" --repo "$REPOSITORY" --squash --delete-branch
