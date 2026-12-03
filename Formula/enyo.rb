@@ -9,12 +9,12 @@ class Enyo < Formula
   end
 
   if OS.mac? && Hardware::CPU.arm?
-    url "https://github.com/virzz/enyo-rs/releases/download/v0.1.3/enyo-darwin-arm64.tar.gz"
-    sha256 "1d4d2981950cc59e3b500681f484eeec339fdf920ae053111d5e0289ccd08c58"
+    url "https://github.com/virzz/enyo-rs/releases/download/v0.1.7/enyo-darwin-arm64.tar.gz"
+    sha256 "da8c5c67fa6576558d9d2035e722bf22de808b45f4f8b3e1bd9e3892ba7b9992"
   elsif OS.linux?
     depends_on arch: :x86_64
-    url "https://github.com/virzz/enyo-rs/releases/download/v0.1.3/enyo-linux-amd64.tar.gz"
-    sha256 "8172d4d198d76ef0506afff5a4b388d4e506d5f9b6643b649ec02fdbc24fa52f"
+    url "https://github.com/virzz/enyo-rs/releases/download/v0.1.7/enyo-linux-amd64.tar.gz"
+    sha256 "7c2f4e86e5da01a2037178dbdbae27db2e9c2ffb4ec74d92368f0cf366ca84c1"
   else
     odie "enyo does not provide Intel macOS binaries; build from source: https://github.com/virzz/enyo-rs"
   end
