@@ -9,15 +9,15 @@ class Llmapi < Formula
   end
 
   if OS.mac? && Hardware::CPU.arm?
-    url "https://github.com/virzz/llmapi-rs/releases/download/v0.1.12/llmapi-darwin-arm64.tar.gz"
-    sha256 "8c9b553f6de16ad9fb14572603f2c4c332d894b404e65d87ec8c37dcc554c042"
+    url "https://github.com/virzz/llmapi-rs/releases/download/v0.1.13/llmapi-darwin-arm64.tar.gz"
+    sha256 "7c9a3e2a9dea80212083c4582abc158649119d8bca9ba726df8e76292aac2187"
   elsif OS.mac? && Hardware::CPU.intel?
-    url "https://github.com/virzz/llmapi-rs/releases/download/v0.1.12/llmapi-darwin-amd64.tar.gz"
-    sha256 "700c88e80207ec130cc476155330e2b7af0bb4313a5e5976e0ed6a14d1e31b6f"
+    url "https://github.com/virzz/llmapi-rs/releases/download/v0.1.13/llmapi-darwin-amd64.tar.gz"
+    sha256 "459129e9dc9a319adfa1782647fbe489c7322ac98621d989ad31c7dc2dec97c0"
   elsif OS.linux?
     depends_on arch: :x86_64
-    url "https://github.com/virzz/llmapi-rs/releases/download/v0.1.12/llmapi-linux-amd64.tar.gz"
-    sha256 "124f070dcb1821dbeb19a0b8189dfe0209022789c8b09244864b2201023815db"
+    url "https://github.com/virzz/llmapi-rs/releases/download/v0.1.13/llmapi-linux-amd64.tar.gz"
+    sha256 "2c08dc3bde5ce416513f44f52dc097ee96185241c3dd7ad83e9d15a38b2dc725"
   end
 
   def install
